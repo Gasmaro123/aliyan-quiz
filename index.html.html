@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07100d">
+  <title>Aliyan's Quiz Zone | Local Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #07100d;
+      color: #e6fff0;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: clamp(14px, 3vw, 36px);
+      isolation: isolate;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(19, 110, 67, .2), transparent 38%),
+        radial-gradient(ellipse at 100% 100%, rgba(14, 86, 91, .2), transparent 38%),
+        #07100d;
+    }
+
+    body::before {
+      position: fixed;
+      z-index: -1;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(89,255,170,.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(89,255,170,.045) 1px, transparent 1px),
+        repeating-linear-gradient(0deg, transparent 0 3px, rgba(0,0,0,.12) 4px);
+      background-size: 34px 34px, 34px 34px, auto;
+      content: "";
+      pointer-events: none;
+    }
+
+    button {
+      min-height: 46px;
+      padding: 11px 16px;
+      border: 1px solid rgba(95, 255, 170, .3);
+      border-radius: 9px;
+      background: rgba(14, 48, 31, .75);
+      color: #b7ffd1;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      transition: background .18s, border-color .18s, transform .18s;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(95, 255, 170, .65);
+      background: rgba(21, 76, 46, .92);
+    }
+
+    button:focus-visible {
+      outline: 2px solid #68ffa6;
+      outline-offset: 3px;
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: .6;
+    }
+
+    .app {
+      position: relative;
+      width: min(100%, 1120px);
+      min-height: min(760px, calc(100vh - 48px));
+      margin: 0 auto;
+      overflow: hidden;
+      border: 1px solid rgba(89, 255, 170, .36);
+      border-radius: 12px;
+      background: rgba(4, 12, 9, .96);
+      box-shadow: 0 30px 100px rgba(0, 0, 0, .62), 0 0 70px rgba(29, 200, 104, .12);
+    }
+
+    .app.is-shaking {
+      animation: screen-glitch .12s linear infinite;
+    }
+
+    .app.is-playing {
+      animation: audio-glow .8s ease-in-out infinite;
+    }
+
+    .app.is-playing .quiz-title,
+    .app.is-playing .quiz-intro {
+      display: none;
+    }
+
+    .ghost-video {
+      width: min(82vw, 1040px);
+      height: min(76vh, 640px);
+      object-fit: contain;
+      background: #000;
+    }
+
+    .video-stage {
+      position: fixed;
+      z-index: 30;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: #000;
+    }
+
+    .video-stage[hidden] {
+      display: none;
+    }
+
+    .ghost-ambience {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .ghost-ambience::before {
+      position: absolute;
+      inset: -18%;
+      background:
+        radial-gradient(ellipse at 8% 50%, rgba(152,223,255,.2), transparent 24%),
+        radial-gradient(ellipse at 92% 48%, rgba(152,223,255,.18), transparent 23%),
+        linear-gradient(90deg, transparent 18%, rgba(166,226,255,.06) 48%, transparent 80%);
+      content: "";
+      filter: blur(20px);
+      animation: ghost-mist-drift 8s ease-in-out infinite alternate;
+    }
+
+    .ghost-float {
+      position: absolute;
+      width: clamp(48px, 6vw, 76px);
+      height: clamp(64px, 8vw, 98px);
+      background: linear-gradient(180deg, rgba(236,255,255,.96), rgba(132,219,255,.72));
+      clip-path: polygon(0 100%, 0 34%, 8% 15%, 26% 2%, 50% 0, 76% 5%, 94% 22%, 100% 42%, 100% 100%, 82% 86%, 66% 100%, 50% 86%, 34% 100%, 18% 86%);
+      filter: drop-shadow(0 0 22px rgba(153,229,255,.8));
+      opacity: .8;
+      animation: ghost-drift 6s ease-in-out infinite;
+    }
+
+    .ghost-float::before {
+      position: absolute;
+      top: 34%;
+      left: 27%;
+      width: 9px;
+      height: 13px;
+      border-radius: 50%;
+      background: rgba(3,10,17,.9);
+      box-shadow: 24px 0 rgba(3,10,17,.9);
+      content: "";
+    }
+
+    .ghost-float::after {
+      position: absolute;
+      top: 55%;
+      left: 44%;
+      width: 9px;
+      height: 12px;
+      border-radius: 50%;
+      background: rgba(3,10,17,.8);
+      content: "";
+    }
+
+    .ghost-float:first-child {
+      top: 2%;
+      left: 16%;
+    }
+
+    .ghost-float:nth-child(2) {
+      top: 4%;
+      right: 16%;
+      width: 42px;
+      height: 56px;
+      animation-delay: -1.5s;
+    }
+
+    .ghost-float:nth-child(3) {
+      bottom: 4%;
+      left: 16%;
+      width: 38px;
+      height: 52px;
+      animation-delay: -4.5s;
+    }
+
+    .ghost-float:last-child {
+      right: 16%;
+      bottom: 2%;
+      animation-delay: -3s;
+    }
+
+    .ghost-bird {
+      position: absolute;
+      z-index: 2;
+      top: 46%;
+      left: 0;
+      width: clamp(58px, 8vw, 100px);
+      overflow: visible;
+      fill: #05080b;
+      filter: drop-shadow(0 0 7px rgba(122,215,255,.65));
+      animation: ghost-bird-flight 9s linear infinite;
+    }
+
+    @keyframes ghost-drift {
+      0%, 100% { opacity: .62; transform: translate(0, 0) rotate(-4deg); }
+      50% { opacity: .92; transform: translate(8px, -20px) rotate(4deg); }
+    }
+
+    @keyframes ghost-mist-drift {
+      from { opacity: .38; transform: translateX(-2%); }
+      to { opacity: .78; transform: translateX(2%); }
+    }
+
+    @keyframes ghost-bird-flight {
+      0% { transform: translate(-20vw, 0) rotate(-8deg); }
+      25% { transform: translate(15vw, -26px) rotate(4deg); }
+      50% { transform: translate(50vw, 10px) rotate(-5deg); }
+      75% { transform: translate(85vw, -18px) rotate(5deg); }
+      100% { transform: translate(120vw, 0) rotate(-8deg); }
+    }
+
+    .video-exit {
+      position: absolute;
+      z-index: 1;
+      top: max(16px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      border-color: rgba(255,255,255,.55);
+      background: rgba(0,0,0,.8);
+      color: #fff;
+    }
+
+    .app.is-playing .eyebrow {
+      margin: 18px 0 24px;
+      color: #b7ffd1;
+      font: 800 clamp(1.4rem, 5vw, 2.4rem) Consolas, "Courier New", monospace;
+      letter-spacing: .04em;
+      text-shadow: 0 0 12px rgba(89,255,170,.8), 0 0 32px rgba(89,255,170,.42);
+      animation: prank-flicker .7s steps(2, start) infinite;
+    }
+
+    .app.is-playing .eyebrow::before {
+      content: "";
+    }
+
+    @keyframes prank-flicker {
+      50% { opacity: .58; }
+    }
+
+    .app.is-shaking.is-playing {
+      animation: screen-glitch .12s linear infinite, audio-glow .8s ease-in-out infinite;
+    }
+
+    @keyframes screen-glitch {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-4px, 2px) rotate(-.2deg); }
+      40% { transform: translate(4px, -2px) rotate(.2deg); }
+      60% { transform: translate(-3px, -2px); }
+      80% { transform: translate(3px, 2px); }
+    }
+
+    @keyframes audio-glow {
+      0%, 100% {
+        box-shadow: 0 30px 100px rgba(0, 0, 0, .62), 0 0 70px rgba(29, 200, 104, .12);
+        border-color: rgba(89, 255, 170, .36);
+      }
+      50% {
+        box-shadow: 0 30px 100px rgba(0, 0, 0, .62), 0 0 150px rgba(29, 255, 130, .85);
+        border-color: rgba(145, 255, 195, 1);
+      }
+    }
+
+    .topbar {
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 22px;
+      border-bottom: 1px solid rgba(89, 255, 170, .26);
+      background: rgba(9, 29, 19, .82);
+      box-shadow: 0 5px 22px rgba(29, 200, 104, .06);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      color: #eafff0;
+      font-size: .9rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .brand-mark {
+      width: 27px;
+      height: 27px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(89,255,170,.5);
+      border-radius: 7px;
+      color: #68ffa6;
+      font: 800 .85rem Consolas, monospace;
+      box-shadow: 0 0 14px rgba(89,255,170,.22), inset 0 0 8px rgba(89,255,170,.12);
+      animation: terminal-pulse 2.4s ease-in-out infinite;
+    }
+
+    .demo-badge {
+      padding: 6px 10px;
+      border: 1px solid rgba(89,255,170,.34);
+      border-radius: 4px;
+      color: #8dffb2;
+      font: 700 .68rem Consolas, monospace;
+      letter-spacing: .1em;
+      box-shadow: inset 0 0 12px rgba(89,255,170,.05);
+    }
+
+    .demo-badge::before {
+      margin-right: 7px;
+      color: #68ffa6;
+      content: "●";
+      text-shadow: 0 0 8px #68ffa6;
+    }
+
+    .boot-intro {
+      position: fixed;
+      z-index: 20;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background:
+        radial-gradient(ellipse at 50% 45%, rgba(19,110,67,.2), transparent 52%),
+        rgba(2, 7, 5, .98);
+      animation: boot-fade 5s ease forwards;
+      overflow: hidden;
+    }
+
+    .boot-intro::before,
+    .boot-intro::after {
+      position: absolute;
+      top: 50%;
+      width: min(44vw, 560px);
+      height: clamp(110px, 24vh, 220px);
+      content: "";
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(90deg, transparent, rgba(62,255,150,.13), rgba(104,255,166,.48), transparent);
+      filter: drop-shadow(0 0 16px rgba(104,255,166,.55));
+      transform: translateY(-50%);
+      animation: boot-side-left 1s .12s ease-out forwards;
+    }
+
+    .boot-intro::before {
+      left: 0;
+    }
+
+    .boot-intro::after {
+      right: 0;
+      background: linear-gradient(270deg, transparent, rgba(62,255,150,.13), rgba(104,255,166,.48), transparent);
+      animation-name: boot-side-right;
+    }
+
+    .boot-card {
+      position: relative;
+      z-index: 1;
+      width: min(100%, 560px);
+      padding: clamp(22px, 5vw, 38px);
+      border: 1px solid rgba(89,255,170,.34);
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(7,20,14,.98), rgba(3,8,6,.98));
+      box-shadow: 0 26px 90px rgba(0,0,0,.62), 0 0 60px rgba(29,255,130,.12);
+      font-family: "Segoe UI", Arial, sans-serif;
+      opacity: 0;
+      transform: translateY(14px) scale(.96);
+      animation: boot-card-enter .7s .3s ease-out forwards;
+    }
+
+    .boot-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 30px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(89,255,170,.17);
+    }
+
+    .boot-label {
+      margin: 0;
+      color: #b7ffd1;
+      font: 800 .75rem Consolas, "Courier New", monospace;
+      letter-spacing: .1em;
+    }
+
+    .boot-badge {
+      color: #69e99d;
+      font: 700 .63rem Consolas, "Courier New", monospace;
+      letter-spacing: .08em;
+    }
+
+    .boot-title {
+      margin: 0;
+      color: #effff3;
+      font-size: clamp(1.55rem, 5vw, 2.25rem);
+      letter-spacing: -.035em;
+      text-shadow: 0 0 24px rgba(89,255,170,.22);
+    }
+
+    .boot-copy {
+      margin: 12px 0 24px;
+      color: #9db1a4;
+      font-size: .92rem;
+      line-height: 1.6;
+    }
+
+    .boot-track {
+      height: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(89,255,170,.3);
+      border-radius: 999px;
+      background: #07100d;
+    }
+
+    .boot-progress {
+      width: 0;
+      height: 100%;
+      background: #68ffa6;
+      box-shadow: 0 0 12px #68ffa6;
+      animation: boot-load 4.2s ease-out forwards;
+    }
+
+    .boot-disclosure {
+      margin: 16px 0 0;
+      color: #71917d;
+      font: 600 .65rem Consolas, "Courier New", monospace;
+      letter-spacing: .08em;
+    }
+
+    @keyframes boot-load {
+      to { width: 100%; }
+    }
+
+    @keyframes boot-fade {
+      0%, 84% { opacity: 1; visibility: visible; }
+      100% { opacity: 0; visibility: hidden; }
+    }
+
+    @keyframes boot-side-left {
+      0% { opacity: 0; transform: translate(-100%, -50%); }
+      65% { opacity: 1; }
+      100% { opacity: .8; transform: translate(0, -50%); }
+    }
+
+    @keyframes boot-side-right {
+      0% { opacity: 0; transform: translate(100%, -50%); }
+      65% { opacity: 1; }
+      100% { opacity: .8; transform: translate(0, -50%); }
+    }
+
+    @keyframes boot-card-enter {
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .layout {
+      min-height: 560px;
+    }
+
+    .content {
+      min-width: 0;
+      padding: clamp(20px, 4vw, 38px);
+    }
+
+    .eyebrow {
+      margin: 0 0 10px;
+      color: #69e99d;
+      font: 700 .73rem Consolas, monospace;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      color: #71917d;
+      content: "root@aliyan:~$ ";
+    }
+
+    h1 {
+      margin: 0;
+      color: #f0fff4;
+      font-size: clamp(1.8rem, 5vw, 2.8rem);
+      letter-spacing: -.04em;
+      text-shadow: 0 0 24px rgba(89,255,170,.18);
+    }
+
+    .intro {
+      max-width: 650px;
+      margin: 12px 0 26px;
+      color: #9db1a4;
+      line-height: 1.65;
+    }
+
+    .signature {
+      margin: -16px 0 26px;
+      color: #69e99d;
+      font: 700 .8rem Consolas, monospace;
+      letter-spacing: .04em;
+    }
+
+    button {
+      border-radius: 4px;
+      font-family: Consolas, "Courier New", monospace;
+      letter-spacing: .025em;
+    }
+
+    .actions > button {
+      border-color: rgba(89,255,170,.55);
+      background: linear-gradient(100deg, rgba(9,49,29,.96), rgba(8,31,24,.96));
+      box-shadow: 0 0 18px rgba(89,255,170,.09), inset 0 0 12px rgba(89,255,170,.05);
+      color: #c9ffda;
+      text-transform: uppercase;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .survey-panel[hidden],
+    [hidden] {
+      display: none !important;
+    }
+
+    .survey-panel {
+      margin-top: 24px;
+      padding: 20px;
+      border: 1px solid rgba(89,255,170,.36);
+      border-radius: 5px;
+      background:
+        linear-gradient(rgba(4,13,9,.94), rgba(4,13,9,.94)),
+        repeating-linear-gradient(0deg, transparent 0 25px, rgba(89,255,170,.06) 26px);
+      box-shadow: inset 0 0 35px rgba(24,128,62,.12), 0 0 24px rgba(24,128,62,.07);
+    }
+
+    .survey-panel::before {
+      display: block;
+      margin: -20px -20px 18px;
+      padding: 10px 20px;
+      border-bottom: 1px solid rgba(89,255,170,.2);
+      background: rgba(89,255,170,.045);
+      color: #71917d;
+      content: "QUIZ_NODE // INCOMING QUESTION";
+      font: 700 .66rem Consolas, monospace;
+      letter-spacing: .1em;
+    }
+
+    .survey-step {
+      margin: 0;
+      color: #69e99d;
+      font: 700 .72rem Consolas, monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .survey-question {
+      margin: 14px 0 20px;
+      color: #f0fff4;
+      font-size: clamp(1.15rem, 3vw, 1.5rem);
+      text-shadow: 0 0 14px rgba(89,255,170,.12);
+    }
+
+    .survey-choices {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .survey-choice[aria-pressed="true"] {
+      border-color: #68ffa6;
+      background: rgba(21, 76, 46, .92);
+      color: #effff3;
+      box-shadow: 0 0 16px rgba(89,255,170,.12);
+    }
+
+    .survey-next {
+      border-color: rgba(89,255,170,.52);
+      background: #0c3822;
+      color: #d7ffe3;
+      text-transform: uppercase;
+    }
+
+    .survey-note {
+      min-height: 1.5em;
+      margin: 14px 0 0;
+      color: #9db1a4;
+      font-size: .78rem;
+      line-height: 1.5;
+    }
+
+    .survey-next {
+      width: 100%;
+      margin-top: 14px;
+    }
+
+    .notice {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+      padding: 13px 15px;
+      border: 1px solid rgba(89,255,170,.2);
+      border-radius: 4px;
+      background: rgba(89,255,170,.035);
+      color: #9db1a4;
+      font-size: .77rem;
+      line-height: 1.55;
+    }
+
+    .notice strong { color: #68ffa6; }
+
+    @keyframes terminal-pulse {
+      50% { box-shadow: 0 0 20px rgba(89,255,170,.42), inset 0 0 10px rgba(89,255,170,.2); }
+    }
+
+    @media (max-width: 720px) {
+      body { padding: 10px; }
+      .app { min-height: calc(100vh - 20px); }
+      .content { padding: 22px 16px; }
+      .actions { grid-template-columns: 1fr; }
+      .actions button { min-height: 48px; }
+      .ghost-video { width: 88vw; height: 68vh; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+      }
+      .boot-intro,
+      .boot-progress { animation: none; }
+      .boot-intro { visibility: hidden; }
+      .app.is-shaking,
+      .app.is-playing { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="boot-intro" role="status" aria-live="polite">
+    <div class="boot-card">
+      <div class="boot-header">
+        <p class="boot-label">ALIYAN'S QUIZ ZONE</p>
+        <span class="boot-badge">LOCAL DEMO</span>
+      </div>
+      <h1 class="boot-title">Welcome, Aliyan</h1>
+      <p class="boot-copy">Your Pakistan knowledge quiz is getting ready.</p>
+      <div class="boot-track" aria-hidden="true"><div class="boot-progress"></div></div>
+      <p class="boot-disclosure">LOCAL VISUAL INTRO // NO DEVICE OR NETWORK ACCESS</p>
+    </div>
+  </div>
+
+  <main class="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">></span> ALIYAN'S QUIZ ZONE</div>
+      <span class="demo-badge">LOCAL SIMULATION</span>
+    </header>
+
+    <div class="layout">
+      <section class="content">
+        <p id="quizEyebrow" class="eyebrow">A fun little quiz about Pakistan</p>
+        <h1 class="quiz-title">How Well Do You Know Pakistan?</h1>
+        <p class="intro quiz-intro">Knowledge for your brain: complete the local survey;</p>
+        <p class="signature">Made with love by Aliyan</p>
+
+        <div class="actions">
+          <button id="startSurvey" type="button">Start survey</button>
+        </div>
+
+        <section id="surveyPanel" class="survey-panel" aria-labelledby="surveyQuestion" hidden>
+          <p id="surveyStep" class="survey-step"></p>
+          <h2 id="surveyQuestion" class="survey-question"></h2>
+          <div id="surveyChoiceGroup" class="survey-choices" role="group" aria-label="Choose yes or no">
+            <button class="survey-choice" type="button" data-answer="yes" aria-pressed="false">Yes</button>
+            <button class="survey-choice" type="button" data-answer="no" aria-pressed="false">No</button>
+          </div>
+          <p id="surveyNote" class="survey-note" role="status" aria-live="polite"></p>
+          <button id="surveyNext" class="survey-next" type="button" disabled>Next</button>
+        </section>
+        <p id="videoStatus" class="intro" role="status" aria-live="polite" hidden></p>
+        <div id="videoStage" class="video-stage" hidden>
+          <video
+            id="ghostVideo"
+            class="ghost-video"
+            preload="metadata"
+            playsinline
+            aria-label="Ghost video"
+          >
+            <source src="Downloads/ssstik.io_1796115944773%20%28online-video-cutter.com%29.mp4" type="video/mp4">
+            Your browser cannot play this video.
+          </video>
+          <div class="ghost-ambience" aria-hidden="true">
+            <span class="ghost-float"></span>
+            <span class="ghost-float"></span>
+            <span class="ghost-float"></span>
+            <span class="ghost-float"></span>
+            <svg class="ghost-bird" viewBox="0 0 120 52" focusable="false">
+              <path d="M4 23C18 10 29 8 43 20c9 8 14 10 18 10s11-4 20-12C96 5 108 8 118 17c-12-1-21 4-29 13-10 10-18 16-28 19-9-8-17-14-28-18-12-4-20 0-29 7 5-7 11-12 18-14-7-3-13-3-18-1z"/>
+            </svg>
+          </div>
+          <button id="videoExit" class="video-exit" type="button">Skip video</button>
+        </div>
+
+        <div class="notice">
+          <span aria-hidden="true">ⓘ</span>
+          <span><strong id="noticeLabel">Local Survey only.</strong> <span id="noticeBody">This Is Short survey for Your knowledge And Question for pakistan.</span>
+             </span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const app = document.querySelector(".app");
+      const videoStage = document.getElementById("videoStage");
+      const ghostVideo = document.getElementById("ghostVideo");
+      const videoExit = document.getElementById("videoExit");
+      const startSurveyButton = document.getElementById("startSurvey");
+      const surveyPanel = document.getElementById("surveyPanel");
+      const surveyStep = document.getElementById("surveyStep");
+      const surveyQuestion = document.getElementById("surveyQuestion");
+      const surveyNote = document.getElementById("surveyNote");
+      const surveyNext = document.getElementById("surveyNext");
+      const surveyChoiceGroup = document.getElementById("surveyChoiceGroup");
+      const surveyChoices = Array.from(document.querySelectorAll(".survey-choice"));
+      const videoStatus = document.getElementById("videoStatus");
+      const quizEyebrow = document.getElementById("quizEyebrow");
+      const noticeLabel = document.getElementById("noticeLabel");
+      const noticeBody = document.getElementById("noticeBody");
+      const surveySteps = [
+        { type: "question", text: "Kya Pakistan ka dar-ul-hukoomat Islamabad hai?" },
+        { type: "question", text: "Kya Minar-e-Pakistan Lahore mein waqay hai?" },
+        { type: "question", text: "Kya Pakistan ka qaumi phool chambeli hai?" },
+        { type: "question", text: "Kya insaan ka dil khoon pump karta hai?" },
+        { type: "volume", text: "Apne mobile ka volume max kar dein, phir aglay quiz ki taraf chalte hain." },
+        { type: "question", text: "Kya Pakistan ka qaumi janwar markhor hai?" },
+        { type: "question", text: "Kya ek adult insaan ke jism mein aam tor par 206 haddiyan hoti hain?" }
+      ];
+      let surveyIndex = 0;
+      let selectedAnswer = null;
+      let shakeTimer = null;
+      let videoPlayCount = 0;
+
+      function stopScreenShake() {
+        app.classList.remove("is-shaking");
+        if (shakeTimer !== null) {
+          window.clearTimeout(shakeTimer);
+          shakeTimer = null;
+        }
+      }
+
+      function scheduleScreenShake() {
+        shakeTimer = window.setTimeout(function () {
+          app.classList.toggle("is-shaking");
+          scheduleScreenShake();
+        }, 2000);
+      }
+
+      ghostVideo.addEventListener("playing", function () {
+        app.classList.add("is-playing");
+        quizEyebrow.textContent = "PRANK MODE // ACTIVATED";
+        noticeLabel.textContent = "PRANK MODE ACTIVE.";
+        noticeBody.textContent = "Local visual demo only. No device or network access.";
+        stopScreenShake();
+        app.classList.add("is-shaking");
+        scheduleScreenShake();
+      });
+
+      function stopPrankEffects() {
+        app.classList.remove("is-playing");
+        quizEyebrow.textContent = "A fun little quiz about Pakistan";
+        noticeLabel.textContent = "Local Survey only.";
+        noticeBody.textContent = "This Is Short survey for Your knowledge And Question for pakistan.";
+      }
+
+      function playGhostVideo() {
+        videoStatus.hidden = false;
+        videoStatus.textContent = "Survey complete. Playing the ghost video 3 times…";
+        videoStage.hidden = false;
+        stopScreenShake();
+        videoPlayCount = 1;
+        ghostVideo.currentTime = 0;
+        if (typeof videoStage.requestFullscreen === "function") {
+          videoStage.requestFullscreen().catch(function (error) {
+            videoStatus.textContent = "Full-screen unavailable; playing the video on this page.";
+            console.warn("Could not enter full-screen mode:", error);
+          });
+        }
+        ghostVideo.play().catch(handleVideoError);
+      }
+
+      function exitVideoStage() {
+        videoStage.hidden = true;
+        if (document.fullscreenElement === videoStage) {
+          document.exitFullscreen().catch(function (error) {
+            console.error("Could not exit full-screen mode:", error);
+          });
+        }
+      }
+
+      function stopGhostVideo() {
+        ghostVideo.pause();
+        ghostVideo.currentTime = 0;
+        exitVideoStage();
+        stopScreenShake();
+        stopPrankEffects();
+        videoStatus.textContent = "Video stopped.";
+        startSurveyButton.hidden = false;
+      }
+
+      function handleVideoError(error) {
+        ghostVideo.pause();
+        exitVideoStage();
+        stopScreenShake();
+        stopPrankEffects();
+        videoStatus.textContent = "Could not play the video. Check that the MP4 file is uploaded.";
+        startSurveyButton.hidden = false;
+        console.error("Could not play the ghost video:", error);
+      }
+
+      function finishVideo() {
+        exitVideoStage();
+        stopScreenShake();
+        stopPrankEffects();
+        videoStatus.textContent = "The ghost video has finished.";
+        startSurveyButton.hidden = false;
+      }
+
+      ghostVideo.addEventListener("ended", function () {
+        if (videoPlayCount < 3) {
+          videoPlayCount += 1;
+          ghostVideo.currentTime = 0;
+          ghostVideo.play().catch(handleVideoError);
+          return;
+        }
+        finishVideo();
+      });
+      ghostVideo.addEventListener("error", function (error) {
+        handleVideoError(error);
+      });
+      ghostVideo.addEventListener("pause", function () {
+        if (ghostVideo.ended) {
+          return;
+        }
+        stopScreenShake();
+        stopPrankEffects();
+      });
+      videoExit.addEventListener("click", stopGhostVideo);
+      document.addEventListener("fullscreenchange", function () {
+        if (!document.fullscreenElement && !videoStage.hidden && !ghostVideo.paused) {
+          stopGhostVideo();
+        }
+      });
+
+      function renderSurveyQuestion() {
+        const step = surveySteps[surveyIndex];
+        surveyStep.textContent = "QUESTION // " + (surveyIndex + 1) + " OF " + surveySteps.length;
+        surveyQuestion.textContent = step.text;
+        surveyChoiceGroup.hidden = false;
+        surveyChoices.forEach(function (choice) {
+          choice.setAttribute("aria-pressed", "false");
+        });
+        selectedAnswer = null;
+        surveyNext.disabled = true;
+        surveyNote.textContent = "Yes ya No choose karein, phir Next dabayein.";
+      }
+
+      function startSurvey() {
+        surveyIndex = 0;
+        videoStatus.hidden = true;
+        ghostVideo.pause();
+        videoStage.hidden = true;
+        startSurveyButton.hidden = true;
+        surveyPanel.hidden = false;
+        renderSurveyQuestion();
+      }
+
+      function continueSurvey() {
+        if (selectedAnswer === null) {
+          return;
+        }
+        if (surveyIndex < surveySteps.length - 1) {
+          surveyIndex += 1;
+          renderSurveyQuestion();
+          return;
+        }
+        surveyPanel.hidden = true;
+        playGhostVideo();
+      }
+
+      startSurveyButton.addEventListener("click", startSurvey);
+      surveyChoices.forEach(function (choice) {
+        choice.addEventListener("click", function () {
+          selectedAnswer = choice.dataset.answer;
+          surveyChoices.forEach(function (option) {
+            option.setAttribute("aria-pressed", option === choice ? "true" : "false");
+          });
+          surveyNext.disabled = false;
+        });
+      });
+      surveyNext.addEventListener("click", continueSurvey);
+    }());
+  </script>
+</body>
+</html>
